@@ -1,47 +1,47 @@
-# PLAYLAB™ — a digital playground
+# Kinetic Room
 
-Not a portfolio. An interactive misuse of the internet: three mini-games, a
-camera mirror, a WebGL shader hero, synth sound effects, and four secrets.
-Zero frameworks, zero build step, zero npm — vanilla JS + Canvas + raw WebGL.
+![A cobalt knot made of projected wire rings](cover.png)
 
-## The zones
+Move the pointer to turn the knot. Hold it down and watch the tube expand. If you have a webcam, try the same thing with your index finger and a pinch.
 
-| Zone | Style | What happens |
-|---|---|---|
-| **BOOT** | green terminal | fake loading screen that lies about progress |
-| **HERO** | iridescent shader | domain-warped fbm noise (raw WebGL), mouse-reactive; letters scatter on hover |
-| **01 · DINO.EXE** | neon arcade | chaotic runner: mimic coins, lying "CONTROLS REVERSED" signs, moon gravity, speed surges, ground gaps — plus a fitting room (5 skins, 5 hats, 3 faces, chain) persisted in localStorage |
-| **02 · THE FLOOR IS A LIE** | noir | glass-bridge trust exercise; labels & arrows lie; two scripted betrayals |
-| **03 · CURSOR_SURVIVOR** | glitch | bullet-hell where your cursor is the hero; real stars grant slow-mo, bait stars (red core) spawn a punishment squad |
-| **04 · MIRROR.SYS** | soft/3D | webcam with 4 live effects (thermal/ascii/glitch/mosaic) + frame-diff motion detection that feeds particles and re-tints the zone. Everything stays on-device |
-| **VAULT** | ink | secrets ledger + a button you should not press |
+Kinetic Room combines my **Playlab** games, **Gesture-Lab** camera experiments and **mosamistudio** drawing controls. The studio works without a webcam, account or build step.
 
-## Secrets (4)
+## Try it locally
 
-1. Konami code (↑↑↓↓←→←→BA) → god mode
-2. type `dino` anywhere → summoned
-3. click the logo 5× fast → barrel roll
-4. DO NOT PRESS → find out
+Download and unzip the repository. In the folder containing `index.html`, run
 
-## Run locally
-
-Open `index.html`, or:
-
-```bash
-cd glv5
-python3 -m http.server 8770
-# → http://localhost:8770
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-## Deploy
+Open [localhost:8080](http://localhost:8080). You can also open `index.html` directly for the pointer experiments. For camera access use localhost or HTTPS.
 
-Static files. Drag the folder onto https://app.netlify.com/drop, or push to
-GitHub and enable Pages. `netlify.toml` included.
+## Studio
 
-## Tech notes
+| Key | Tool | Try this |
+| --- | --- | --- |
+| 1 | Orbit | Turn a 3D trefoil knot. Hold to inflate the cross-sections. |
+| 2 | Air ink | Drag or pinch to draw. Change ink, undo a stroke or save a PNG. |
+| 3 | Gravity | Scatter particles with the pointer, then hold to gather them into a vortex. |
+| 4 | Echo | Draw intersecting wavefronts. Hold still to create concentric ripples. |
+| 5 | Pulse | Chase shrinking targets for 30 seconds. Beat your personal best. |
 
-- SFX are WebAudio oscillators — no audio files. Mute persists.
-- All game loops pause when their zone is offscreen (IntersectionObserver).
-- Shader falls back to CSS gradient without WebGL; cursor and boot respect
-  `prefers-reduced-motion`; custom cursor disabled on touch.
-- Camera frames never leave the browser.
+Click the canvas to focus it. Arrow keys move the pointer, Space presses it, **P** pauses motion and **?** opens help. For hand control, enable the camera and bring your index finger and thumb together. The pinch threshold scales with the width of your hand.
+
+## Beyond the studio
+
+- **Arcade** opens six games from [Playlab](arcade/README.md) alongside Pulse. Doodle Void needs WebGL and an internet connection for Three.js.
+- **More experiments** opens [PRISM](prism/README.md) or Mirror. PRISM includes eight camera modes. Mirror processes the camera feed with four different filters.
+- The [motion code](motion.js) projects 3D cross-sections onto Canvas 2D, keeps ink in normalised coordinates and handles Pulse collisions. [room.js](room.js) connects those behaviours to the controls.
+
+## Camera and storage
+
+The studio and PRISM load MediaPipe Holistic from jsDelivr only when you start the camera. Frame processing runs in the browser. The app does not upload video or request audio. Stop the camera with its button or hide the tab. The studio exports the canvas without the camera feed. Pulse stores a local high score. The older arcade and PRISM pages also use browser storage for preferences and game progress, and load fonts from Google Fonts.
+
+## Development
+
+Run `node --test` with Node 20 or newer from the repository root. The tests cover geometry, ink limits, target timing, local links, pinch detection and camera lifecycle with mock streams. A physical webcam is still needed to evaluate tracking quality.
+
+Deploy the root folder unchanged to a static host. All internal navigation uses relative URLs.
+
+[My engineering work](https://mosami10.github.io/) · [LinkedIn](https://www.linkedin.com/in/sami-jaitapkar-5805012b0/)

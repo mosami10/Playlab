@@ -28,6 +28,7 @@
       setTimeout(() => boot.remove(), 500);
     };
 
+    if (location.hash) { boot.remove(); return; }
     if (seen || reduced) {           // fast lane for repeat visits
       log.textContent = '> welcome back. skipping theatrics.';
       bar.style.width = '100%';

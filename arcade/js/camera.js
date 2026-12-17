@@ -201,18 +201,25 @@
     window.PLAYLAB.raf(frame);
   }
 
+  let generation=0;
   async function start() {
+    if(stream)return;
+    const id=++generation;
     msgEl.textContent = 'Negotiating with the browser…';
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
-      video.srcObject = stream;
+      const incoming = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+      if(id!==generation){incoming.getTracks().forEach(t=>t.stop());return;}
+      stream=incoming;video.srcObject = stream;
       await video.play();
+      if(id!==generation)return;
       overlay.classList.add('off');
       fxBtn.disabled = false; stopBtn.disabled = false;
       Sound()?.win();
       window.PLAYLAB.toast?.('the mirror is awake. wave at it.');
       window.PLAYLAB.raf(frame);
     } catch (err) {
+      if(id!==generation)return;
+      stop();
       msgEl.textContent = err?.name === 'NotAllowedError'
         ? 'The mirror was refused. It respects that, but it sulks.'
         : 'No camera found. The mirror stares into nothing.';
@@ -221,6 +228,7 @@
   }
 
   function stop() {
+    generation++;video.srcObject=null;
     stream?.getTracks().forEach((t) => t.stop());
     stream = null; prev = null;
     overlay.classList.remove('off');
@@ -245,6 +253,8 @@
     section = document.querySelector('.zone--mirror .mirror__stage');
 
     document.getElementById('mirrorStart').addEventListener('click', start);
+    window.addEventListener('pagehide',stop);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
     stopBtn.addEventListener('click', () => { Sound()?.click(); stop(); });
     fxBtn.addEventListener('click', () => {
       fxIdx = (fxIdx + 1) % FX.length;
