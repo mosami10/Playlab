@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hand tracking check · Kinetic Room</title>
+<link rel="stylesheet" href="room.css?v=3">
+<style>
+body{display:block;height:auto;min-height:100vh}article{width:min(92%,620px);margin:6vh auto}
+p{line-height:1.55;margin:16px 0}canvas{height:auto;transform:scaleX(-1);border-radius:18px;cursor:default}
+#result{font-weight:600;color:#1933c7}a.home{display:inline-block;margin:20px 0;text-decoration:underline}
+</style>
+<script defer src="motion.js?v=3"></script><script defer src="prism/js/core/tracker.js?v=3"></script>
+<script defer src="check.js?v=3"></script>
+</head>
+<body><header><a class="brand" href="./"><img src="mark.svg" width="36" alt="">Kinetic Room</a></header>
+<article><h1>Hand tracking check</h1>
+<p>This runs the studio detector on a moving MediaPipe sample from Google without opening your camera. It checks tracking and fingertip movement. Camera permissions are separate.</p>
+<button class="dark" id="run">Run check</button><p id="result" role="status"></p>
+<video muted playsinline hidden></video><canvas width="640" height="480" hidden></canvas>
+<a class="home" href="./">← Back to the studio</a></article></body></html>

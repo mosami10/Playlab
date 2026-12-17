@@ -43,7 +43,7 @@ test('Local page dependencies, arcade links and camera modes are intact',()=>{
     const html=read(f);
     for(const [,url] of html.matchAll(/(?:src|href)="([^"]+)"/g)){
       if(url.startsWith('https:'))continue;
-      const [file,hash]=url.split('#'),target=file?path.join(path.dirname(f),file):f;
+      const [file,hash]=url.replace(/\?[^#]*/,'').split('#'),target=file?path.join(path.dirname(f),file):f;
       assert.ok(fs.existsSync(path.join(__dirname,'..',target)),target);
       if(hash)assert.ok(read(target).includes('id="'+hash+'"'),hash);
     }
@@ -53,7 +53,7 @@ test('Local page dependencies, arcade links and camera modes are intact',()=>{
   assert.equal(read('prism/index.html').match(/data-mode="/g).length,8);
 });
 function stubCamera(getUserMedia){
-  const env={window:{Holistic:class{
+  const env={setTimeout,clearTimeout,window:{Holistic:class{
     setOptions(){} onResults(cb){this.cb=cb} async send(){this.cb({poseLandmarks:[]})} close(){}
   }},navigator:{mediaDevices:{getUserMedia}},cancelAnimationFrame(){},requestAnimationFrame(){return 1}};
   vm.runInNewContext(read('prism/js/core/tracker.js'),env);

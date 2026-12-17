@@ -55,7 +55,8 @@ for(const [name,c] of Object.entries(tones)){
   el.dataset.color=c;el.style.setProperty('--tone',c);el.onclick=()=>selectTone(c);$('colors').append(el);
 }
 function choose(i){
-  mode=i;active=false;player.down=false;ink.active=null;dirty=true;
+  mode=i;active=false;player.down=false;ink.active=null;dirty=true;prev=0;
+  if(tracker.running&&paused&&mode!==1)pause(false);
   for(const [j,b] of Array.from($('modes').children).entries())b.setAttribute('aria-pressed',String(j===mode));
   $('num').textContent='0'+(i+1)+' / 05';$('title').textContent=modes[i][0];$('hint').textContent=modes[i][1];
   $('undo').hidden=i!==1;$('game').hidden=i!==4;$('pause').hidden=i===1;
@@ -105,22 +106,24 @@ function move(x,y,down){
 }
 function release(){player.down=false;ink.active=null}
 function pointer(e){
-  if(!e.isPrimary)return;
+  if(!e.isPrimary||usingHand)return;
   keyboard=false;
   const r=view.getBoundingClientRect();
   move((e.clientX-r.left)/w,(e.clientY-r.top)/h,!!(e.buttons&1));
 }
 view.onpointerdown=e=>{if(e.isPrimary){view.setPointerCapture(e.pointerId);pointer(e);note(330)}};
 view.onpointermove=pointer;
-view.onpointerup=view.onpointercancel=view.onlostpointercapture=release;
-view.onpointerleave=()=>{if(!player.down)active=false};
-window.addEventListener('blur',release);
+view.onpointerup=view.onpointercancel=view.onlostpointercapture=()=>{if(!usingHand)release()};
+view.onpointerleave=()=>{if(!player.down&&!usingHand)active=false};
+window.addEventListener('blur',()=>{held=false;release()});
 view.onkeydown=e=>{
+  if(tracker.running&&e.key===' '){held=true;e.preventDefault();return}
+  if(usingHand)return;
   const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],' ':[0,0]}[e.key];
   if(!Array.isArray(delta))return;
   e.preventDefault();keyboard=true;move(player.x+delta[0]*12/w,player.y+delta[1]*12/h,e.key===' '||player.down);
 };
-view.onkeyup=e=>{if(e.key===' ')release()};
+window.addEventListener('keyup',e=>{if(e.key===' '){held=false;release();dirty=true}});
 function addWave(){
   lastRipple=t;ripples.push({x:player.x,y:player.y,born:t,tone});
   if(ripples.length>32)ripples.shift();
@@ -205,12 +208,13 @@ $('arcade').onclick=()=>{
 };
 $('more').onclick=()=>show('More experiments',
   '<a href="prism/index.html">PRISM ↗<small>Eight camera modes including clone trails, particle text, night vision and hand tracking.</small></a>'+
-  '<a href="arcade/index.html#mirror">Mirror ↗<small>Try thermal, ASCII, glitch or mosaic effects on a live camera feed.</small></a>'+
+  '<a href="arcade/index.html#mirror">Mirror ↗<small>Try thermal, ASCII, glitch, mosaic, edge or ghost effects on a live camera feed.</small></a>'+
   '<a href="arcade/index.html">Playlab ↗<small>The full original arcade with hidden surprises.</small></a>');
 $('help').onclick=()=>show('Controls & privacy',
   '<p>Choose a tool with keys 1–5. Move a pointer or drag on the canvas. With the canvas focused, use the arrow keys to move and hold Space to press. P pauses motion. Esc closes this window.</p>'+
   '<p>Camera control is optional. Keep your hand in view and point with your index finger. Pinch your thumb and index finger to press. Select Stop camera to disconnect.</p>'+
-  '<p>The camera model downloads from jsDelivr when enabled. Video stays in this browser. The studio saves only your Pulse record locally. PNG exports contain the drawing without the video.</p>'+
+  '<p>The detector downloads from jsDelivr or unpkg, with model weights from Google. Video stays in this browser. The studio saves only your Pulse record locally. PNG exports contain the drawing without the video.</p>'+
+  '<a href="check.html">Test hand tracking without a camera ↗<small>Run a sample hand through your browser’s detector.</small></a>'+
   '<a href="https://mosami10.github.io/">Built by Sami Jaitapkar ↗</a>');
 window.addEventListener('keydown',e=>{
   if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -218,57 +222,91 @@ window.addEventListener('keydown',e=>{
   if(e.key==='p'&&mode!==1)pause(!paused);
   if(e.key==='?')$('help').click();
 });
-let usingHand=false,keyboard=false;
-const tracker=new GL.Tracker(document.querySelector('video'),()=>off('Tracking stopped. Pointer controls are ready.'));
+let usingHand=false,keyboard=false,lastSample=-1,held=false;
+const video=document.querySelector('video'), feed=$('feed'), status=$('input'), marker=$('tip');
+const cameraLabel=$('camera').querySelector('span');
+const tracker=new GL.Tracker(video,e=>off(GL.explain(e)),{handsOnly:true,status:cameraStatus});
+function cameraStatus(kind){
+  const labels={permission:'Allow camera access',video:'Starting video', 'loading-hands':'Loading hand tracking',
+    'loading-motion':'Starting motion control',hands:'Show one hand',motion:'Motion only'};
+  status.textContent=labels[kind]||'Starting camera';
+  cameraLabel.textContent=tracker.running?'Stop camera':'Cancel';
+  feed.hidden=!video.srcObject;
+  $('coord').hidden=!feed.hidden;
+  if(tracker.running){
+    if(mode!==1)pause(false);
+    if(kind==='motion')notice('Hand model unavailable. Move your hand to steer. Hold Space to press or draw.');
+    else notify('Point to steer. Pinch your thumb and index finger to press.');
+  }
+}
+function notice(msg){
+  $('problem').hidden=!msg;$('detail').textContent=msg||'';
+}
+$('dismiss').onclick=()=>notice('');
+$('hideFeed').onclick=()=>{
+  const hide=feed.classList.toggle('small');
+  $('hideFeed').textContent=hide?'Show preview':'Hide preview';
+};
 function off(message){
-  tracker.stop();release();usingHand=false;
-  $('camera').querySelector('span').textContent='Enable camera';
-  $('input').textContent='Pointer';
-  if(message)notify(message);
+  tracker.stop();release();usingHand=active=held=false;dirty=true;
+  cameraLabel.textContent='Enable camera';status.textContent='Pointer';
+  feed.hidden=marker.hidden=true;$('coord').hidden=false;
+  notice(message);
 }
 $('camera').onclick=async()=>{
   if(tracker.running||tracker.busy){off();return}
-  $('camera').querySelector('span').textContent='Cancel';
-  $('input').textContent='Loading';
-  try{
-    await tracker.start();
-    if(!tracker.running)return;
-    $('camera').querySelector('span').textContent='Stop camera';
-    notify('Point to steer. Pinch to press.');
-  }catch(e){off(e.name==='NotAllowedError'?'Camera permission denied. You can still use the pointer.':
-    'Camera unavailable. Use HTTPS or localhost and check your connection.')}
+  notice('');release();active=keyboard=false;lastSample=-1;
+  view.focus({preventScroll:true});
+  try{await tracker.start()}catch(e){off(GL.explain(e))}
 };
 function track(){
-  const r=tracker.results,point=Kinetic.handPoint(r.rightHandLandmarks||r.leftHandLandmarks,usingHand&&player.down);
+  if(Date.now()-tracker.updated>4500){off('Camera frames stopped. Check your webcam and try again.');return}
+  if(lastSample===tracker.version)return;
+  lastSample=tracker.version;
+  const r=tracker.results,motion=tracker.kind==='motion';
+  const point=motion?r.motion:Kinetic.handPoint(r.rightHandLandmarks||r.leftHandLandmarks,
+    usingHand&&player.down,video.videoWidth/video.videoHeight||1);
+  marker.hidden=!point;
   if(point){
-    const smoothing=usingHand?.47:1;
-    move(player.x+(point.x-player.x)*smoothing,player.y+(point.y-player.y)*smoothing,point.down);
-  }else if(usingHand){release();active=false}
+    if(!usingHand)release();
+    keyboard=false;
+    marker.style.left=(point.x*100)+'%';marker.style.top=(point.y*100)+'%';
+    marker.classList.toggle('pressed',!!point.down||held);
+    const smoothing=usingHand?.58:1;
+    // Make the full drawing area reachable without moving to the lens edge.
+    const x=clamp((point.x-.12)/.76),y=clamp((point.y-.12)/.76);
+    move(player.x+(x-player.x)*smoothing,player.y+(y-player.y)*smoothing,!!point.down||held);
+  }else if(usingHand){release();active=false;dirty=true}
   usingHand=!!point;
-  const label=usingHand?'Hand tracked':'Show a hand';
-  if($('input').textContent!==label)$('input').textContent=label;
+  const label=motion?'Motion only':!point?'Show one hand':point.down?'Pinching':'Hand tracked';
+  if(status.textContent!==label)status.textContent=label;
 }
 window.addEventListener('pagehide',()=>off());
 document.addEventListener('visibilitychange',()=>{
-  prev=0;if(document.hidden){off();if(game.state==='playing'&&mode===4)pause(true)}
+  prev=0;if(document.hidden){
+    if(tracker.busy||tracker.running)off('Camera stopped when you left the tab. Select Enable camera to restart.');
+    if(game.state==='playing'&&mode===4)pause(true);
+  }
 });
 function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden||dialog.open||!w||!h)return;
   if(tracker.running)track();
   if((paused||mode===1)&&!dirty)return;
-  const dt=paused||!prev?0:min(.1,(now-prev)/1000);
+  const elapsed=paused||!prev?0:(now-prev)/1000,dt=min(.1,elapsed);
   prev=now;dirty=false;t+=dt;
   ctx.clearRect(0,0,w,h);ctx.save();
   if(mode===0)knot(dt);
   if(mode===1)ink.draw(ctx,w,h);
   if(mode===2)gravity(dt);
   if(mode===3)echo();
-  if(mode===4)pulse(dt);
+  if(mode===4)pulse(elapsed);
   ctx.restore();
-  if(active&&(usingHand||mode===4||keyboard)){
-    ctx.lineWidth=1.6;ctx.strokeStyle=tone;ctx.fillStyle=tone;
-    circle(player.x*w,player.y*h,player.down?5:9,player.down);
+  $('cursor').hidden=!(active&&(usingHand||mode===4||keyboard));
+  if(!$('cursor').hidden){
+    $('cursor').style.left=(player.x*100)+'%';
+    $('cursor').style.top=(player.y*100)+'%';
+    $('cursor').classList.toggle('pressed',player.down);
   }
   const coords='X '+String(Math.round(player.x*w)).padStart(3,'0')+'   Y '+String(Math.round(player.y*h)).padStart(3,'0');
   if($('coord').textContent!==coords)$('coord').textContent=coords;

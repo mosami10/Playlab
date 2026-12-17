@@ -6,10 +6,10 @@
 <title>Kinetic Room · Sami Jaitapkar</title>
 <meta name="description" content="Play with light, motion and gravity using a fingertip or mouse. A collection of browser experiments by Sami Jaitapkar.">
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="room.css">
-<script defer src="motion.js"></script>
-<script defer src="prism/js/core/tracker.js"></script>
-<script defer src="room.js"></script>
+<link rel="stylesheet" href="room.css?v=3">
+<script defer src="motion.js?v=3"></script>
+<script defer src="prism/js/core/tracker.js?v=3"></script>
+<script defer src="room.js?v=3"></script>
 </head>
 <body>
 <header>
@@ -25,13 +25,17 @@
   </div>
 </header>
 <main>
-  <canvas id="view" tabindex="0" aria-label="Interactive artwork. Use the arrow keys to move and hold Space to interact." aria-describedby="hint"></canvas>
+  <canvas id="view" tabindex="0" aria-label="Interactive artwork. Use the arrow keys to move and hold Space to interact." aria-describedby="hint"></canvas><i id="cursor" hidden></i>
   <div class="readout"><i></i><span id="input">Pointer</span></div>
   <div id="coord" aria-hidden="true"></div>
   <div id="modes" role="group" aria-label="Choose an experiment"></div>
   <div id="game" hidden><span id="score"></span><button id="start" class="dark">Play 30s</button></div>
   <div id="toast" role="status" hidden></div>
-  <video muted playsinline hidden></video>
+  <div id="feed" hidden>
+    <div class="preview"><video muted playsinline width="200" height="150"></video><i id="tip" hidden></i></div>
+    <button id="hideFeed">Hide preview</button>
+  </div>
+  <aside id="problem" role="status" hidden><span id="detail"></span><button id="dismiss" aria-label="Dismiss camera message">×</button></aside>
 </main>
 <section class="controls" aria-label="Studio controls">
   <div class="caption"><span id="num"></span><h1 id="title"></h1><p id="hint"></p></div>

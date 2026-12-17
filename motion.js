@@ -54,9 +54,9 @@
       }
     }
   }
-  function handPoint(points,wasDown){
-    if(!points)return null;
-    const dist=(a,b)=>hypot(points[a].x-points[b].x,points[a].y-points[b].y);
+  function handPoint(points,wasDown,aspect=1){
+    if(!points||![4,5,8,17].every(i=>Number.isFinite(points[i]?.x)&&Number.isFinite(points[i]?.y)))return null;
+    const dist=(a,b)=>hypot((points[a].x-points[b].x)*aspect,points[a].y-points[b].y);
     return {x:1-points[8].x,y:points[8].y,down:dist(8,4)<max(.001,dist(5,17))*(wasDown?.49:.31)};
   }
   class Sprint {
