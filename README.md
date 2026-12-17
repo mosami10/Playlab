@@ -4,7 +4,7 @@
 
 **[Open the room](https://mosami10.github.io/Playlab/)** · [Arcade](https://mosami10.github.io/Playlab/#pulse) · [Motion](https://mosami10.github.io/Playlab/#loom) · [Camera-free detector check](https://mosami10.github.io/Playlab/check.html)
 
-One canvas for drawing, games and motion experiments. Move a pointer or use the arrow keys on the canvas. A click, touch, Space or a pinch presses. Select the active tab again for the full activity menu. Number keys choose an activity in the current tab. P pauses and resumes.
+One canvas for drawing, games and motion experiments. Move a pointer or use the arrow keys on the canvas. A click, touch, Space or a pinch presses. Choose **All activities** or select the active tab again for the full activity menu. Number keys choose an activity in the current tab. P pauses and resumes.
 
 ## Hand controls
 

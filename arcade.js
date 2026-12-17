@@ -29,7 +29,7 @@ class Arcade{
   sequence(){
     this.pattern.push(Math.floor(this.random()*4));
     this.show=true;this.index=0;this.cue=-1;this.began=this.age+.45;
-    this.message='Watch · '+this.pattern.length+' pads';
+    this.message='Watch · '+this.pattern.length+(this.pattern.length===1?' pad':' pads');
   }
   light(i){this.flash=i;this.until=this.age+.33;this.tone([294,370,440,587][i])}
   hit(x,y){
@@ -57,7 +57,7 @@ class Arcade{
     switch(this.kind){
       case 0:{
         const q=this.target;
-        if(p.active&&hypot((x-q.x)*W,(y-q.y)*H)<=this.radius(small)+5){
+        if(p.active&&p.inside!==false&&hypot((x-q.x)*W,(y-q.y)*H)<=this.radius(small)+5){
           this.hit(q.x,q.y);this.spawn();
         }
         break;
@@ -96,8 +96,8 @@ class Arcade{
         if(this.show){
           const i=Math.floor((this.age-this.began)/.63);
           if(i>=this.pattern.length){this.show=false;this.message='Your turn · 0 / '+this.pattern.length}
-          else if(i>=0&&i!==this.cue){this.light(i);this.cue=i}
-        }else if(pressed&&p.active){
+          else if(i>=0&&i!==this.cue){this.light(this.pattern[i]);this.cue=i}
+        }else if(pressed&&p.active&&p.inside!==false){
           const i=pad(x,y);this.light(i);
           if(i!==this.pattern[this.index]){
             this.miss();this.index=0;
@@ -114,7 +114,7 @@ class Arcade{
           this.next=this.age+1.14-.48*this.age/30;
         }
         for(const q of this.targets){q.y-=dt*q.speed;q.x+=dt*.055*sin(this.age*3+q.phase)}
-        if(pressed&&p.active){
+        if(pressed&&p.active&&p.inside!==false){
           const q=this.targets.find(q=>hypot((q.x-x)*W,(q.y-y)*H)<this.radius(small)+10);
           if(q){this.hit(q.x,q.y);q.y=-1}
         }
@@ -170,7 +170,7 @@ class Arcade{
       for(let i=0;i<4;i++){
         const x=(i%2)*W/2,y=Math.floor(i/2)*H/2,cx=x+W/4,cy=y+H/4;
         const lit=this.flash===i;
-        c.fillStyle=color;c.globalAlpha=lit?1:p.active&&pad(p.x,p.y)===i?.16:.055;
+        c.fillStyle=color;c.globalAlpha=lit?1:p.active&&p.inside!==false&&pad(p.x,p.y)===i?.16:.055;
         box(x+gap,y+gap,W/2-2*gap,H/2-2*gap,18);c.globalAlpha=1;
         c.strokeStyle=c.fillStyle=lit?'#fff':color;c.lineWidth=2;
         for(let j=0;j<=i;j++)dot(cx,cy,s*.053+j*5,false);

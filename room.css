@@ -166,3 +166,12 @@ nav{gap:0}nav button{padding:0 10px}
  #shelf button,#return{height:30px;margin:2px 0}
  #picker{gap:4px}
 }
+#all{font-weight:600}
+#all svg{width:16px;height:16px}
+#all[aria-expanded=true]{background:var(--accent);color:white;padding:0 12px}
+@media(max-width:490px){
+ footer{padding-inline:10px}footer,footer button{font-size:12px}
+ footer b,#all svg{display:none}
+ #all[aria-expanded=true]{padding:0 5px}
+}
+@media(max-width:360px){footer a{font-size:0}footer a::after{content:"Sami ↗";font-size:12px}}

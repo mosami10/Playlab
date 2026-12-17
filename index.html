@@ -6,12 +6,12 @@
 <title>Kinetic Room · Sami Jaitapkar</title>
 <meta name="description" content="Play with light, motion and gravity using a fingertip or mouse. A collection of browser experiments by Sami Jaitapkar.">
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="room.css?v=6">
-<script defer src="motion.js?v=6"></script>
-<script defer src="tracker.js?v=6"></script>
-<script defer src="arcade.js?v=6"></script>
-<script defer src="effects.js?v=6"></script>
-<script defer src="room.js?v=6"></script>
+<link rel="stylesheet" href="room.css?v=7">
+<script defer src="motion.js?v=7"></script>
+<script defer src="tracker.js?v=7"></script>
+<script defer src="arcade.js?v=7"></script>
+<script defer src="effects.js?v=7"></script>
+<script defer src="room.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -28,10 +28,10 @@
 </header>
 <main>
   <canvas id="view" tabindex="0" aria-label="Interactive artwork. Use the arrow keys to move and hold Space to interact." aria-describedby="hint"></canvas><i id="cursor" hidden></i>
-  <div class="readout"><i></i><span id="input">Pointer</span></div>
+  <div class="readout"><i></i><span id="input" role="status">Pointer</span></div>
   <div id="coord" aria-hidden="true"></div>
   <div id="modes" role="group" aria-label="Choose an experiment"></div>
-  <button id="browse" hidden>Choose activity</button>
+  <button id="browse" aria-controls="picker" aria-expanded="false" hidden>Choose activity</button>
   <div id="picker" hidden><div id="shelf"></div><button id="return">Back to canvas</button></div>
   <div id="game" hidden><span id="score" role="status"></span><button id="start" class="dark">Play</button></div>
   <div id="toast" role="status" hidden></div>
@@ -41,7 +41,7 @@
   </div>
   <aside id="problem" role="status" hidden><span id="detail"></span><button id="dismiss" aria-label="Dismiss camera message">×</button></aside>
 </main>
-<section class="controls" aria-label="Studio controls">
+<section class="controls" aria-label="Activity controls">
   <div class="caption"><span id="num"></span><h1 id="title"></h1><p id="hint"></p></div>
   <input hidden id="word" maxlength="12" aria-label="Particle word" placeholder="MOVE">
   <div id="colors" role="group" aria-label="Ink colour"></div>
@@ -52,6 +52,6 @@
     <button id="save" title="Save artwork as PNG" aria-label="Save artwork as PNG"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Save PNG</span></button>
   </div>
 </section>
-<footer><a href="https://mosami10.github.io/">Sami Jaitapkar ↗</a><button id="help">How to play <b>?</b></button></footer>
+<footer><a href="https://mosami10.github.io/">Sami Jaitapkar ↗</a><button id="all" aria-controls="picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>All activities</button><button id="help">How to play <b>?</b></button></footer>
 <dialog aria-labelledby="heading"><div class="bar"><h2 id="heading"></h2><button aria-label="Close" id="close">×</button></div><div id="content"></div></dialog>
 </body></html>

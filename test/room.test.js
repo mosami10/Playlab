@@ -114,3 +114,23 @@ test('Fallback ignores noise, detects a moving region and mirrors it',()=>{
   for(let i=0;i<5;i++)b.fill(240,80*i,80*i+20);
   assert.ok(f(a,b,20,20).x>.7);b.fill(255);assert.equal(f(a,b,20,20),null);
 });
+test('Recall plays the actual random pattern, including repeats and retries',()=>{
+  const values=[.95,.38,.38,.1,.6];
+  const g=play(3,()=>values.shift()??.4);
+  const answer=i=>g.tick(.02,point(i%2?.75:.25,i<2?.25:.75,true),400,300);
+  const watch=expected=>{
+    for(let j=0;j<expected.length;j++){
+      g.tick(g.began+.63*j+.08-g.age,point(0,0),400,300);
+      assert.equal(g.flash,expected[j]);
+      g.tick(.35,point(0,0),400,300);
+      assert.equal(g.flash,-1);
+    }
+    g.tick(.27,point(0,0),400,300);
+    assert.equal(g.show,false);
+  };
+  watch([3]);answer(0);assert.equal(g.lives,2);
+  watch([3]);answer(3);
+  watch([3,1]);answer(3);answer(1);
+  watch([3,1,1]);answer(3);answer(1);answer(1);
+  watch([3,1,1,0]);assert.equal(g.points,3);
+});

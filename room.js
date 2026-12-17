@@ -76,7 +76,7 @@ for(const [name,c] of Object.entries(tones)){
 }
 function choose(i,link=true){
   if(!modes[i])return;
-  picker.hidden=true;release();active=false;press=false;dwell=null;second=null;
+  setPicker(false);release();active=false;press=false;dwell=null;second=null;
   mode=i;const cat=group(mode);remember[cat]=i;
   const [a,b]=ranges[cat];
   if(link&&location.hash!=='#'+slug(i))history.replaceState(null,'','#'+slug(i));
@@ -101,6 +101,7 @@ function choose(i,link=true){
   effects.reset();effects.type($('word').value);
   pause(reduced&&!tracker.running&&!isGame());
   if(isGame())scoreUI();
+  $('toast').hidden=i!==10||!muted;
   note([294,330,392,440,523][i-a]);view.focus({preventScroll:true});
 }
 function route(){
@@ -111,12 +112,19 @@ window.addEventListener('hashchange',route);
 groups.forEach((id,j)=>$(id).onclick=()=>{if(group(mode)!==j)choose(remember[j]);else togglePicker()});
 $('word').oninput=()=>{effects.type($('word').value);dirty=true};
 $('word').onkeydown=e=>{if(e.key==='Enter')view.focus({preventScroll:true})};
-function togglePicker(){
+function setPicker(open){
+  picker.hidden=!open;
+  for(const button of [browse,$('all')])button.setAttribute('aria-expanded',String(open));
+  dwell?.classList.remove('aim');dwell=null;
   $('cursor').style.removeProperty('--progress');
-  picker.hidden=!picker.hidden;prev=0;press=false;release();dirty=true;dwell=null;
+}
+function togglePicker(){
+  setPicker(picker.hidden);prev=0;press=false;release();dirty=true;
+  if(picker.hidden)view.focus({preventScroll:true});
+  else $('return').focus({preventScroll:true});
   blockUntil=performance.now()+550;
 }
-browse.onclick=togglePicker;$('return').onclick=togglePicker;
+$('all').onclick=browse.onclick=togglePicker;$('return').onclick=togglePicker;
 for(const [cat,[a,b]] of ranges.entries()){
   const col=document.createElement('div'),title=document.createElement('strong');
   title.textContent=groups[cat];col.append(title);
@@ -154,9 +162,9 @@ $('save').onclick=()=>{
   });
 };
 function move(x,y,down){
-  if(down&&!player.down&&!paused&&picker.hidden)press=true;
+  if(down&&!player.down&&!paused&&picker.hidden)press={x:clamp(x),y:clamp(y),down:true};
   player={x:clamp(x),y:clamp(y),down};active=true;
-  if(mode===1&&picker.hidden)ink.move(player.x,player.y,down,tone);
+  if(mode===1&&picker.hidden&&!dialog.open)ink.move(player.x,player.y,down,tone);
   if(mode===3&&picker.hidden&&!paused&&t-lastRipple>.085)addWave();
   if(!paused||mode===1)dirty=true;
 }
@@ -240,15 +248,18 @@ function area(gameArea){
   return {x:(w-width)/2,y:top,w:width,h:avail};
 }
 function relative(point,b){
-  return {...point,x:clamp((point.x*w-b.x)/b.w),y:clamp((point.y*h-b.y)/b.h),active};
+  const x=(point.x*w-b.x)/b.w,y=(point.y*h-b.y)/b.h;
+  return {...point,x:clamp(x),y:clamp(y),active,inside:x>=0&&x<=1&&y>=0&&y<=1};
 }
 function scoreUI(){
   if(!game)return;
   const playing=game.state==='playing';
   const health=[5,6,7].includes(mode)?' · '+game.lives+'♥':'';
   const time=mode===7?game.message:Math.ceil(game.left)+'s';
-  const summary=handPaused?'Show hand to resume':paused&&playing?'Paused':playing?time+health+' · '+game.points+' pts':
-    (game.state==='finished'?game.points+' pts · ':'')+'Best '+high;
+  const goal=mode===7?'10 patterns':'30s';
+  const points=game.points+(game.points===1?' pt':' pts');
+  const summary=handPaused?'Show hand to resume':paused&&playing?'Paused':playing?time+health+' · '+points:
+    (game.state==='finished'?points+' · ':goal+' · ')+'Best '+high;
   if($('score').textContent!==summary)$('score').textContent=summary;
   $('start').hidden=playing;
   const text=game.state==='finished'?'Replay':'Play';
@@ -262,8 +273,10 @@ function startGame(){
 }
 $('start').onclick=startGame;
 function arcade(elapsed){
-  const b=area(true),p=relative(player,b);
-  p.press=press;
+  // Keep the press position even when a short tap ends before the next frame.
+  const b=area(true),p=relative(press||player,b);
+  p.press=!!press;
+  if(press)p.active=true;
   if(usingHand&&press&&game.state!=='playing'&&performance.now()>blockUntil){
     startGame();p.press=false;elapsed=0;
   }
@@ -310,7 +323,7 @@ function show(title,body){
 $('close').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{prev=0});
 $('help').onclick=()=>show('Controls & privacy',
-  '<p>Choose Studio, Arcade or Motion. Select a tab again to see every activity. Use 1–5 to switch tools in a tab. On the canvas, move with the arrows, press with Space and pause with P.</p>'+
+  '<p>Select All activities to browse the room, or choose Studio, Arcade or Motion. Use 1–5 to switch tools in a tab. On the canvas, move with the arrows, press with Space and pause with P.</p>'+
   '<p>With a hand in view, point at Choose activity and hold steady until the ring fills. Point at the next activity the same way. In Arcade, pinch once to begin, then follow the hint below the canvas.</p>'+
   '<p>Camera control is optional. Keep your hand in view and point with your index finger. Pinch your thumb and index finger to press. Select Stop camera to disconnect.</p>'+
   '<p>The detector downloads from jsDelivr or unpkg, with model weights from Google. Video stays in this browser. Your best scores stay in this browser. Halftone uses camera pixels, so PNG export is disabled there. PNG exports contain the drawing without the video.</p>'+
@@ -337,10 +350,11 @@ function cameraStatus(kind){
   $('coord').hidden=!feed.hidden;
   if(tracker.running){
     browse.hidden=false;
-    if(mode!==1)pause(false);
+    if(isGame()&&game.state==='playing'&&kind==='hands'&&!usingHand)lost=performance.now();
+    if(!isGame()&&mode!==1)pause(false);
     if(isGame())scoreUI();
     if(kind==='motion')notice('Hand model unavailable. Move your hand to steer. Hold Space to press or draw.');
-    else notify('Point to steer. Pinch your thumb and index finger to press.');
+    else if(!isGame())notify('Point to steer. Pinch your thumb and index finger to press.');
   }
 }
 function notice(msg){
@@ -352,10 +366,10 @@ $('hideFeed').onclick=()=>{
   $('hideFeed').textContent=hide?'Show preview':'Hide preview';
 };
 function off(message){
-  if(handPaused){pause(false);scoreUI()}
-  tracker.stop();release();usingHand=active=held=false;dirty=true;
+  if(isGame()&&game.state==='playing'&&(usingHand||handPaused||message))pause(true);
+  tracker.stop();release();usingHand=active=held=press=false;dirty=true;
   cameraLabel.textContent='Enable camera';status.textContent='Pointer';
-  handKey='';second=null;lost=0;dwell=null;browse.hidden=true;feed.hidden=marker.hidden=true;$('coord').hidden=false;
+  handKey='';second=null;lost=0;dwell?.classList.remove('aim');dwell=null;$('cursor').style.removeProperty('--progress');browse.hidden=true;feed.hidden=marker.hidden=true;$('coord').hidden=false;
   notice(message);if(isGame())scoreUI();
 }
 $('camera').onclick=async()=>{
@@ -377,7 +391,7 @@ function track(){
     usingHand&&player.down,video.videoWidth/video.videoHeight||1);
   marker.hidden=!point;
   if(point){
-    if(!usingHand){release();blockUntil=performance.now()+200}
+    if(!usingHand)release();
     lost=0;
     if(handPaused){pause(false);scoreUI()}
     keyboard=false;
@@ -409,7 +423,7 @@ function frame(now){
   if(document.hidden||dialog.open||!w||!h)return;
   if(tracker.running)track();
   handMenu(now);
-  if(!picker.hidden){prev=0;return}
+  if(!picker.hidden){prev=0;press=false;return}
   if((paused||mode===1)&&!dirty)return;
   const elapsed=paused||!prev?0:(now-prev)/1000,dt=min(.1,elapsed);
   prev=now;dirty=false;t+=dt;
@@ -418,7 +432,7 @@ function frame(now){
   if(mode===1)ink.draw(ctx,w,h);
   if(mode===2)gravity(dt);
   if(mode===3)echo();
-  if(isGame())arcade(lost&&!active&&tracker.running?0:elapsed);
+  if(isGame())arcade((tracker.busy||lost&&!active&&tracker.running)?0:elapsed);
   if(mode>=9){
     const box=area(false);ctx.translate(box.x,box.y);
     ctx.beginPath();ctx.rect(0,0,box.w,box.h);ctx.clip();
