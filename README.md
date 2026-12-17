@@ -1,6 +1,8 @@
 # Kinetic Room
 
-![A cobalt knot made of projected wire rings](cover.png)
+[![A cobalt knot made of projected wire rings](cover.png)](https://mosami10.github.io/Playlab/)
+
+**[Open Kinetic Room](https://mosami10.github.io/Playlab/)** · [Play the arcade](https://mosami10.github.io/Playlab/arcade/) · [Launch PRISM](https://mosami10.github.io/Playlab/prism/)
 
 Move the pointer to turn the knot. Hold it down and watch the tube expand. If you have a webcam, try the same thing with your index finger and a pinch.
 
