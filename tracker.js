@@ -1,7 +1,6 @@
-/* Browser-only tracking. Studio uses a hand detector, PRISM also needs pose. */
+/* Browser-only tracking. A single hand detector serves every activity. */
 window.GL=window.GL||{};
 (() => {
-  const legacy='https://cdn.jsdelivr.net/npm/@mediapipe/holistic@0.5.1675471629/';
   const pkg='@mediapipe/tasks-vision@0.10.14';
   const task='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
   const stopStream=stream=>stream?.getTracks().forEach(track=>track.stop());
@@ -15,18 +14,6 @@ window.GL=window.GL||{};
       if(late){dispose?.(value);return}
       return value;
     }),timeout]).finally(()=>clearTimeout(timer));
-  }
-  async function loadPose(){
-    if(!window.Holistic)await new Promise((resolve,reject)=>{
-      const tag=document.createElement('script');
-      tag.src=legacy+'holistic.js';tag.crossOrigin='anonymous';
-      tag.onload=resolve;tag.onerror=()=>reject(new Error('Pose package unavailable.'));
-      document.head.append(tag);
-    });
-    const model=new window.Holistic({locateFile:file=>legacy+file});
-    model.setOptions({modelComplexity:0,smoothLandmarks:true,enableSegmentation:true,
-      smoothSegmentation:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
-    return model;
   }
   async function loadHands(){
     for(const host of ['https://cdn.jsdelivr.net/npm/','https://unpkg.com/']){
@@ -109,9 +96,8 @@ window.GL=window.GL||{};
         status('video');
         await limit(this.vid.play(),9000,'No video from the camera. Close other camera apps and retry.');
         if(!alive())return;
-        const detectors=this.options.detectors||(this.options.handsOnly?
-          [['hands',loadHands],['motion',motionDetector]]:[['pose',loadPose],['hands',loadHands]]);
-        let index=0,lastFrame=-1,lastTime=-Infinity;
+        const detectors=this.options.detectors||[['hands',loadHands],['motion',motionDetector]];
+        let index=0,lastFrame=-1,lastTime=-Infinity,waiting=0;
         const setup=async()=>{
           while(index<detectors.length&&alive()){
             const [kind,load]=detectors[index++];
@@ -120,7 +106,6 @@ window.GL=window.GL||{};
               const model=await limit(load(),kind==='hands'?50000:12000,'Tracker took too long to load.',close);
               if(!alive()){close(model);return false}
               this.model=model;this.kind=kind;
-              if(kind==='pose')model.onResults(data=>{if(alive()&&this.model===model)this.accept(data)});
               return true;
             }catch(e){console.warn(kind,e.message)}
           }
@@ -132,11 +117,14 @@ window.GL=window.GL||{};
           if(!alive())return;
           const now=typeof performance==='undefined'?Date.now():performance.now();
           const frame=this.vid.currentTime??now;
+          if(!waiting)waiting=Date.now();
+          if(Date.now()-waiting>5500){
+            this.stop();this.onError(new Error('Camera stopped sending video. Close other camera apps and retry.'));return;
+          }
           if(this.vid.readyState>=2&&frame!==lastFrame&&now-lastTime>=33){
-            lastTime=now;lastFrame=frame;
+            waiting=0;lastTime=now;lastFrame=frame;
             try{
-              if(this.kind==='pose')await limit(this.model.send({image:this.vid}),this.ready?5000:16000,'Pose detector timed out.');
-              else if(this.kind==='hands')this.accept(hands(this.model.detectForVideo(this.vid,now)));
+              if(this.kind==='hands')this.accept(hands(this.model.detectForVideo(this.vid,now)));
               else this.accept(this.model.detect(this.vid));
               if(!alive())return;
               if(!this.running){this.running=true;this.busy=false;status(this.kind)}

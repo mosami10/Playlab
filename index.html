@@ -6,18 +6,20 @@
 <title>Kinetic Room · Sami Jaitapkar</title>
 <meta name="description" content="Play with light, motion and gravity using a fingertip or mouse. A collection of browser experiments by Sami Jaitapkar.">
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="room.css?v=3">
-<script defer src="motion.js?v=3"></script>
-<script defer src="prism/js/core/tracker.js?v=3"></script>
-<script defer src="room.js?v=3"></script>
+<link rel="stylesheet" href="room.css?v=6">
+<script defer src="motion.js?v=6"></script>
+<script defer src="tracker.js?v=6"></script>
+<script defer src="arcade.js?v=6"></script>
+<script defer src="effects.js?v=6"></script>
+<script defer src="room.js?v=6"></script>
 </head>
 <body>
 <header>
-  <a class="brand" href="./index.html"><img width="38" height="38" src="mark.svg" alt="">Kinetic Room</a>
+  <a class="brand" href="#orbit"><img width="38" height="38" src="mark.svg" alt="">Kinetic Room</a>
   <nav aria-label="Collection">
     <button id="studio" aria-current="page">Studio</button>
     <button id="arcade">Arcade</button>
-    <button id="more">More experiments</button>
+    <button id="motion">Motion</button>
   </nav>
   <div class="tools">
     <button class="icon" id="sound" title="Turn on sound" aria-label="Turn on sound" aria-pressed="false"></button>
@@ -29,7 +31,9 @@
   <div class="readout"><i></i><span id="input">Pointer</span></div>
   <div id="coord" aria-hidden="true"></div>
   <div id="modes" role="group" aria-label="Choose an experiment"></div>
-  <div id="game" hidden><span id="score"></span><button id="start" class="dark">Play 30s</button></div>
+  <button id="browse" hidden>Choose activity</button>
+  <div id="picker" hidden><div id="shelf"></div><button id="return">Back to canvas</button></div>
+  <div id="game" hidden><span id="score" role="status"></span><button id="start" class="dark">Play</button></div>
   <div id="toast" role="status" hidden></div>
   <div id="feed" hidden>
     <div class="preview"><video muted playsinline width="200" height="150"></video><i id="tip" hidden></i></div>
@@ -39,6 +43,7 @@
 </main>
 <section class="controls" aria-label="Studio controls">
   <div class="caption"><span id="num"></span><h1 id="title"></h1><p id="hint"></p></div>
+  <input hidden id="word" maxlength="12" aria-label="Particle word" placeholder="MOVE">
   <div id="colors" role="group" aria-label="Ink colour"></div>
   <div class="actions">
     <button class="icon" id="undo" title="Undo stroke" aria-label="Undo stroke" hidden>↶</button>
@@ -47,6 +52,6 @@
     <button id="save" title="Save artwork as PNG" aria-label="Save artwork as PNG"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Save PNG</span></button>
   </div>
 </section>
-<footer><a href="https://mosami10.github.io/">Sami Jaitapkar ↗</a><button id="help">Controls &amp; privacy <b>?</b></button></footer>
+<footer><a href="https://mosami10.github.io/">Sami Jaitapkar ↗</a><button id="help">How to play <b>?</b></button></footer>
 <dialog aria-labelledby="heading"><div class="bar"><h2 id="heading"></h2><button aria-label="Close" id="close">×</button></div><div id="content"></div></dialog>
 </body></html>

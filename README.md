@@ -1,49 +1,41 @@
 # Kinetic Room
 
-[![A cobalt knot made of projected wire rings](cover.png)](https://mosami10.github.io/Playlab/)
+[![Kinetic Room, a trefoil knot drawn with cobalt rings](cover.png)](https://mosami10.github.io/Playlab/)
 
-**[Open Kinetic Room](https://mosami10.github.io/Playlab/)** · [Play the arcade](https://mosami10.github.io/Playlab/arcade/) · [Launch PRISM](https://mosami10.github.io/Playlab/prism/)
+**[Open the room](https://mosami10.github.io/Playlab/)** · [Arcade](https://mosami10.github.io/Playlab/#pulse) · [Motion](https://mosami10.github.io/Playlab/#loom) · [Camera-free detector check](https://mosami10.github.io/Playlab/check.html)
 
-Move the pointer to turn the knot. Hold it down and watch the tube expand. If you have a webcam, try the same thing with your index finger and a pinch.
+One canvas for drawing, games and motion experiments. Move a pointer or use the arrow keys on the canvas. A click, touch, Space or a pinch presses. Select the active tab again for the full activity menu. Number keys choose an activity in the current tab. P pauses and resumes.
 
-Kinetic Room combines my **Playlab** games, **Gesture-Lab** camera experiments and **mosamistudio** drawing controls. The studio works without a webcam, account or build step.
+## Hand controls
 
-## Try it locally
+Choose **Enable camera**, grant video permission and show one hand. Point with your index finger. Touch your thumb to your index finger to press, then separate them to release. Hold the pointer over **Choose activity** until its ring fills to switch hands-free. In Loom, bring both hands into the frame. Pinch once to start an arcade round.
 
-Download and unzip the repository. In the folder containing `index.html`, run
+| Section | Activities |
+| --- | --- |
+| Studio | Orbit turns a projected 3D knot. Air ink draws strokes. Gravity attracts and repels particles. Echo traces wavefronts. |
+| Arcade | Pulse tests pointing accuracy. Rebound catches a ball. Slalom weaves through gates. Recall repeats patterns. Bloom pops rising flowers. |
+| Motion | Loom weaves two hands together. Harp plays strings with sound enabled. Scatter breaks up a word. Kaleido mirrors trails. Halftone transforms live video into dots. |
 
-```sh
-python3 -m http.server 8080 --bind 127.0.0.1
-```
+## Troubleshooting and privacy
 
-Open [localhost:8080](http://localhost:8080). You can also open `index.html` directly for the pointer experiments. For camera access use localhost or HTTPS.
+If the pointer stays still, check the camera status and mirrored preview. Try the detector check with a moving sample from Google. It uses the real model without requesting camera access. If the model fails, basic motion mode follows changes between frames. It cannot recognise a pinch. Use Space or a pointer to press.
 
-## Studio
-
-| Key | Tool | Try this |
-| --- | --- | --- |
-| 1 | Orbit | Turn a 3D trefoil knot. Hold to inflate the cross-sections. |
-| 2 | Air ink | Drag or pinch to draw. Change ink, undo a stroke or save a PNG. |
-| 3 | Gravity | Scatter particles with the pointer, then hold to gather them into a vortex. |
-| 4 | Echo | Draw intersecting wavefronts. Hold still to create concentric ripples. |
-| 5 | Pulse | Chase shrinking targets for 30 seconds. Beat your personal best. |
-
-Click the canvas to focus it. Arrow keys move the pointer, Space presses it, **P** pauses motion and **?** opens help. For hand control, enable the camera and bring your index finger and thumb together. The pinch threshold scales with the width of your hand.
-
-## Beyond the studio
-
-- **Arcade** opens six games from [Playlab](arcade/README.md) alongside Pulse. Doodle Void needs WebGL and an internet connection for Three.js.
-- **More experiments** opens [PRISM](prism/README.md) or Mirror. PRISM includes eight camera modes. Mirror processes the camera feed with four different filters.
-- The [motion code](motion.js) projects 3D cross-sections onto Canvas 2D, keeps ink in normalised coordinates and handles Pulse collisions. [room.js](room.js) connects those behaviours to the controls.
-
-## Camera and storage
-
-The studio and PRISM load MediaPipe Holistic from jsDelivr only when you start the camera. Frame processing runs in the browser. The app does not upload video or request audio. Stop the camera with its button or hide the tab. The studio exports the canvas without the camera feed. Pulse stores a local high score. The older arcade and PRISM pages also use browser storage for preferences and game progress, and load fonts from Google Fonts.
+The app downloads MediaPipe Tasks Vision from jsDelivr or unpkg and model weights from Google. Video processing stays in your browser. There is no audio recording. Hide the tab or choose Stop camera to release the stream. Best scores stay in local storage. The camera preview is separate from PNG exports, and Halftone has no export control.
 
 ## Development
 
-Run `node --test` with Node 20 or newer from the repository root. The tests cover geometry, ink limits, target timing, local links, pinch detection and camera lifecycle with mock streams. A physical webcam is still needed to evaluate tracking quality.
+Serve the root folder over HTTPS or run the following commands with Python 3 and Node 20+ installed.
 
-Deploy the root folder unchanged to a static host. All internal navigation uses relative URLs.
+```sh
+node --test
+python3 -m http.server 8080 --bind 127.0.0.1
+```
 
-[My engineering work](https://mosami10.github.io/) · [LinkedIn](https://www.linkedin.com/in/sami-jaitapkar-5805012b0/)
+Visit [localhost:8080](http://localhost:8080/). No package install or build step is needed.
+
+- [room.js](room.js) manages input, activity selection, camera status and rendering.
+- [tracker.js](tracker.js) shares one camera stream and one detector across all activities.
+- [motion.js](motion.js), [effects.js](effects.js) and [arcade.js](arcade.js) contain the artwork and games.
+- Legacy arcade and PRISM page addresses redirect to the shared canvas.
+
+[Engineering portfolio](https://mosami10.github.io/) · [LinkedIn](https://www.linkedin.com/in/sami-jaitapkar-5805012b0/)

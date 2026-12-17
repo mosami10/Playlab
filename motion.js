@@ -59,27 +59,7 @@
     const dist=(a,b)=>hypot((points[a].x-points[b].x)*aspect,points[a].y-points[b].y);
     return {x:1-points[8].x,y:points[8].y,down:dist(8,4)<max(.001,dist(5,17))*(wasDown?.49:.31)};
   }
-  class Sprint {
-    constructor(){this.state='idle';this.points=0;this.left=30;this.target=null}
-    start(random=Math.random){this.state='playing';this.left=30;this.points=0;this.spawn(random)}
-    spawn(random){
-      this.target={x:.23+.62*random(),y:.16+.56*random()};
-    }
-    tick(dt,x,y,w,h,random=Math.random){
-      if(this.state!=='playing')return false;
-      this.left=max(0,this.left-dt);
-      if(this.left<=0){this.state='finished';this.target=null;return false}
-      const t=this.target;
-      if(hypot((t.x-x)*w,(t.y-y)*h)>this.radius(w,h))return false;
-      this.points++;this.spawn(random);
-      // Require movement between consecutive hits.
-      if(hypot((this.target.x-x)*w,(this.target.y-y)*h)<this.radius(w,h)*2.3)
-        this.target.x=x>.54?.23:.85;
-      return true;
-    }
-    radius(w,h){return max(20,min(38,min(w,h)*.06)-this.points*.38)}
-  }
-  const api={rings,Ink,handPoint,Sprint};
+  const api={rings,Ink,handPoint};
   if(typeof module!=='undefined')module.exports=api;
   else root.Kinetic=api;
 })(globalThis);

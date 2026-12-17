@@ -9,25 +9,45 @@ const modes=[
   ['Air ink','Drag or pinch to draw. Release to lift the pen.', '<path d="M3 16C0 11 20-1 14 8S3 23 12 17 23 13 20 18"/>'],
   ['Gravity','Move to scatter the particles. Hold to pull them into orbit.', '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="1.5"/><circle cx="19" cy="9" r="2"/><circle cx="15" cy="19" r="1.5"/><circle cx="5" cy="16" r="1"/>'],
   ['Echo','Move to send out waves. Hold to make a standing wave.', '<path d="M2 13v-2m4 6V7m4 14V3m4 15V6m4 10V8m4 6v-4"/>'],
-  ['Pulse','Touch the rings with your pointer or fingertip before time runs out.', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>']
+  ['Pulse','Point at the rings to score as many hits as you can in 30 seconds.', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>'],
+  ['Rebound','Move left and right to bounce the ball. You have three lives.','<circle cx="13" cy="7" r="4"/><path d="M3 20h18M6 4l-3 5 6 6"/>'],
+  ['Slalom','Move left and right to slip through the gaps. Miss three and the run ends.','<path d="M2 5h4m7 0h9M2 12h10m7 0h3M7 21l3-5 3 5z"/>'],
+  ['Recall','Watch the numbered pads, then pinch or tap them in order. Finish ten patterns.','<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'],
+  ['Bloom','Pinch or tap the rising flowers before they float away.','<ellipse cx="12" cy="12" rx="4" ry="10"/><ellipse cx="12" cy="12" rx="10" ry="4"/><circle cx="12" cy="12" r="2"/>'],
+  ['Loom','Separate two hands to weave a ribbon. With one hand or a pointer, the other end mirrors you.','<path d="M2 6q6 0 10 6t10 6M2 12q6 0 10-4t10-4M2 19q7 0 10-5t10-3"/>'],
+  ['Harp','Sweep across the strings. Move higher for longer notes.','<path d="M3 5q9 8 18 0M3 5l8 16 10-16M8 8v7m4-6v10m4-11v6"/>'],
+  ['Scatter','Choose a word. Brush the letters aside or pinch to scatter them.','<path d="M3 5h18M12 5v14M7 19h10"/><circle cx="20" cy="13" r="1"/><circle cx="4" cy="15" r="1"/>'],
+  ['Kaleido','Trace a pattern to spin ten mirrored trails. Pinch to make the dots grow.','<path d="M12 2v20M2 12h20M5 5l14 14m0-14L5 19"/><circle cx="12" cy="12" r="6"/>'],
+  ['Halftone','Enable your camera for a moving dot portrait. Pinch to invert. Without video, steer the waves.','<circle cx="6" cy="6" r="2"/><circle cx="16" cy="6" r="3"/><circle cx="6" cy="16" r="3"/><circle cx="17" cy="17" r="4"/>']
 ];
+const groups=['studio','arcade','motion'],ranges=[[0,4],[4,9],[9,14]],remember=[0,4,9];
+const slug=i=>modes[i][0].toLowerCase().replace(' ','-');
+const group=i=>i<4?0:i<9?1:2;
+const isGame=()=>group(mode)===1;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const landscape=()=>matchMedia('(max-height:550px) and (orientation:landscape)').matches;
+const compact=()=>!landscape()&&matchMedia('(max-width:760px),(max-height:730px)').matches;
 const tones={Cobalt:'#2542ff',Berry:'#c51e69',Jade:'#008165',Carbon:'#18191d'};
 let mode=0,tone=tones.Cobalt,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let w,h,t=0,yaw=0,pitch=0,force=0,prev=0,particles=[],ripples=[],lastRipple=-1;
 let player={x:.5,y:.5,down:false}, active=false,dirty=true,toastTimer,audio,muted=true;
 const ink=new Kinetic.Ink(), dialog=document.querySelector('dialog');
-let game=new Kinetic.Sprint(), high=0;
-try{high=Number(localStorage.getItem('kr-best'))||0}catch{}
+let game=null,high=0,press=false,second=null,handKey='',lost=0,handPaused=false,dwell=null,dwellAt=0,blockUntil=0;
+const effects=new Effects(note);
+const picker=$('picker'),browse=$('browse');
+const bestKey=()=>mode===4?'kr-best':'kr-'+slug(mode);
+
+
 function notify(msg){
   $('toast').textContent=msg;$('toast').hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3600);
 }
-function note(freq){
+function note(freq,length=.25){
   if(!audio||muted)return;
   const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
   osc.frequency.value=freq;gain.gain.setValueAtTime(.06,now);
-  gain.gain.exponentialRampToValueAtTime(.0001,now+.25);
-  osc.connect(gain).connect(audio.destination);osc.start();osc.stop(now+.26);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+length);
+  osc.connect(gain).connect(audio.destination);osc.start();osc.stop(now+length+.01);
 }
 function control(id,label,svg){
   const el=$(id);el.title=label;el.setAttribute('aria-label',label);el.innerHTML=icon(svg);
@@ -41,10 +61,10 @@ $('sound').onclick=()=>{
   catch{notify('Audio is unavailable in this browser.')}
 };
 function pause(state){
-  paused=state;dirty=true;prev=0;
+  paused=state;dirty=true;prev=0;press=false;handPaused=false;
   control('pause',state?'Resume':'Pause',state?'<path d="M6 4v16l13-8Z"/>':'<path d="M8 5v14m8-14v14" stroke-width="3"/>');
 }
-$('pause').onclick=()=>pause(!paused);
+$('pause').onclick=()=>{pause(!paused);if(isGame())scoreUI()};
 function selectTone(c){
   tone=c;document.documentElement.style.setProperty('--accent',c);
   for(const el of $('colors').children)el.setAttribute('aria-pressed',String(el.dataset.color===c));
@@ -54,19 +74,58 @@ for(const [name,c] of Object.entries(tones)){
   const el=document.createElement('button');el.title=name;el.setAttribute('aria-label',name);
   el.dataset.color=c;el.style.setProperty('--tone',c);el.onclick=()=>selectTone(c);$('colors').append(el);
 }
-function choose(i){
-  mode=i;active=false;player.down=false;ink.active=null;dirty=true;prev=0;
-  if(tracker.running&&paused&&mode!==1)pause(false);
-  for(const [j,b] of Array.from($('modes').children).entries())b.setAttribute('aria-pressed',String(j===mode));
-  $('num').textContent='0'+(i+1)+' / 05';$('title').textContent=modes[i][0];$('hint').textContent=modes[i][1];
-  $('undo').hidden=i!==1;$('game').hidden=i!==4;$('pause').hidden=i===1;
-  if(i===4)scoreUI();
-  note([294,330,392,440,523][i]);view.focus({preventScroll:true});
+function choose(i,link=true){
+  if(!modes[i])return;
+  picker.hidden=true;release();active=false;press=false;dwell=null;second=null;
+  mode=i;const cat=group(mode);remember[cat]=i;
+  const [a,b]=ranges[cat];
+  if(link&&location.hash!=='#'+slug(i))history.replaceState(null,'','#'+slug(i));
+  groups.forEach((id,k)=>{
+    if(k===cat)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
+  });
+  $('modes').replaceChildren();
+  for(let j=a;j<b;j++){
+    const el=document.createElement('button');el.innerHTML=icon(modes[j][2])+'<span>'+modes[j][0]+'</span>';
+    el.setAttribute('aria-label',modes[j][0]);el.setAttribute('aria-pressed',String(j===mode));
+    el.onclick=()=>choose(j);$('modes').append(el);
+  }
+  $('num').textContent='0'+(i-a+1)+' / 0'+(b-a);$('title').textContent=modes[i][0];
+  $('hint').textContent=modes[i][1];$('undo').hidden=i!==1;$('game').hidden=!isGame();
+  $('word').hidden=i!==11;$('save').hidden=isGame()||i===13;
+  $('pause').hidden=i===1||isGame();
+  if(isGame()){
+    game=new Arcade(i-4,Math.random,note);high=0;
+    try{high=Number(localStorage.getItem(bestKey()))||0}catch{}
+  }else game=null;
+  if(i===10&&muted)notify('Turn on sound to hear the harp.');
+  effects.reset();effects.type($('word').value);
+  pause(reduced&&!tracker.running&&!isGame());
+  if(isGame())scoreUI();
+  note([294,330,392,440,523][i-a]);view.focus({preventScroll:true});
 }
-modes.forEach(([name,,shape],i)=>{
-  const b=document.createElement('button');b.innerHTML=icon(shape);
-  b.setAttribute('aria-label',name);b.onclick=()=>choose(i);$('modes').append(b);
-});
+function route(){
+  const i=modes.findIndex((_,j)=>location.hash==='#'+slug(j));
+  choose(i<0?0:i,false);
+}
+window.addEventListener('hashchange',route);
+groups.forEach((id,j)=>$(id).onclick=()=>{if(group(mode)!==j)choose(remember[j]);else togglePicker()});
+$('word').oninput=()=>{effects.type($('word').value);dirty=true};
+$('word').onkeydown=e=>{if(e.key==='Enter')view.focus({preventScroll:true})};
+function togglePicker(){
+  $('cursor').style.removeProperty('--progress');
+  picker.hidden=!picker.hidden;prev=0;press=false;release();dirty=true;dwell=null;
+  blockUntil=performance.now()+550;
+}
+browse.onclick=togglePicker;$('return').onclick=togglePicker;
+for(const [cat,[a,b]] of ranges.entries()){
+  const col=document.createElement('div'),title=document.createElement('strong');
+  title.textContent=groups[cat];col.append(title);
+  for(let i=a;i<b;i++){
+    const button=document.createElement('button');button.textContent=modes[i][0];
+    button.onclick=()=>{blockUntil=performance.now()+850;choose(i)};col.append(button);
+  }
+  $('shelf').append(col);
+}
 function resize(){
   const scale=min(devicePixelRatio||1,2);
   w=view.clientWidth;h=view.clientHeight;
@@ -74,16 +133,12 @@ function resize(){
   ctx.setTransform(scale,0,0,scale,0,0);dirty=true;
 }
 new ResizeObserver(resize).observe(view);
-function clear(){
-  ink.clear();particles=[];ripples=[];lastRipple=-1;game=new Kinetic.Sprint();
-  yaw=pitch=force=t=0;active=false;player={x:.5,y:.5,down:false};
-  scoreUI();dirty=true;
-}
 $('reset').onclick=()=>{
   if(mode===1)ink.clear();
   else if(mode===2)particles=[];
   else if(mode===3){ripples=[];lastRipple=-1}
-  else if(mode===4){game=new Kinetic.Sprint();scoreUI()}
+  else if(isGame()){choose(mode);return}
+  else if(mode>=9){effects.reset();$('word').value='';active=false}
   else{yaw=pitch=force=t=0;active=false}
   dirty=true;
 };
@@ -99,14 +154,17 @@ $('save').onclick=()=>{
   });
 };
 function move(x,y,down){
+  if(down&&!player.down&&!paused&&picker.hidden)press=true;
   player={x:clamp(x),y:clamp(y),down};active=true;
-  if(mode===1)ink.move(player.x,player.y,down,tone);
-  if(mode===3&&!paused&&t-lastRipple>.085)addWave();
+  if(mode===1&&picker.hidden)ink.move(player.x,player.y,down,tone);
+  if(mode===3&&picker.hidden&&!paused&&t-lastRipple>.085)addWave();
   if(!paused||mode===1)dirty=true;
 }
 function release(){player.down=false;ink.active=null}
 function pointer(e){
-  if(!e.isPrimary||usingHand)return;
+  if(!e.isPrimary||usingHand||!picker.hidden)return;
+  lost=0;
+  if(handPaused){pause(false);scoreUI()}
   keyboard=false;
   const r=view.getBoundingClientRect();
   move((e.clientX-r.left)/w,(e.clientY-r.top)/h,!!(e.buttons&1));
@@ -117,10 +175,11 @@ view.onpointerup=view.onpointercancel=view.onlostpointercapture=()=>{if(!usingHa
 view.onpointerleave=()=>{if(!player.down&&!usingHand)active=false};
 window.addEventListener('blur',()=>{held=false;release()});
 view.onkeydown=e=>{
-  if(tracker.running&&e.key===' '){held=true;e.preventDefault();return}
+  if(tracker.running&&e.key===' '&&(usingHand||tracker.kind==='motion')){held=true;e.preventDefault();return}
   if(usingHand)return;
   const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],' ':[0,0]}[e.key];
   if(!Array.isArray(delta))return;
+  if(e.key===' '&&isGame()&&game.state!=='playing'){e.preventDefault();if(!e.repeat)startGame();return}
   e.preventDefault();keyboard=true;move(player.x+delta[0]*12/w,player.y+delta[1]*12/h,e.key===' '||player.down);
 };
 window.addEventListener('keyup',e=>{if(e.key===' '){held=false;release();dirty=true}});
@@ -136,7 +195,7 @@ function knot(dt){
   yaw+=((active?(player.x-.5)*4:0)-yaw)*speed;
   pitch+=((active?(player.y-.5)*3:0)-pitch)*speed;
   force+=((player.down?1:0)-force)*speed;
-  const compact=matchMedia('(max-width:650px),(max-height:660px)').matches;
+  const compact=!landscape()&&matchMedia('(max-width:760px),(max-height:730px)').matches;
   const size=min(w*(compact?.133:.112),(h-(compact?58:0))*.123);
   ctx.translate(w*.5,(h-(compact?48:0))*.5);
   ctx.scale(size,size);ctx.fillStyle='#f8f9f7';ctx.strokeStyle=tone;
@@ -173,25 +232,76 @@ function echo(){
     for(let j=0;j<6;j++)circle(p.x*w,p.y*h,age*min(w,h)*.32+3+j*5);
   }
 }
-function scoreUI(){
-  $('start').hidden=game.state==='playing';
-  $('start').textContent=game.state==='idle'?'Play 30s':'Play again';
-  $('score').textContent=(game.state==='playing'?Math.ceil(game.left)+'s · ':'')+game.points+' hits · Best '+high;
+function area(gameArea){
+  const narrow=compact(),top=tracker.running?55:gameArea?28:16;
+  const bottom=(narrow?69:12)+(gameArea?61:0);
+  const avail=max(90,h-top-bottom);
+  const width=max(140,min(narrow?w-28:w-(landscape()?150:270),avail*2.12));
+  return {x:(w-width)/2,y:top,w:width,h:avail};
 }
-$('start').onclick=()=>{game.start();active=false;pause(false);view.focus({preventScroll:true});scoreUI()};
-function pulse(dt){
+function relative(point,b){
+  return {...point,x:clamp((point.x*w-b.x)/b.w),y:clamp((point.y*h-b.y)/b.h),active};
+}
+function scoreUI(){
+  if(!game)return;
+  const playing=game.state==='playing';
+  const health=[5,6,7].includes(mode)?' · '+game.lives+'♥':'';
+  const time=mode===7?game.message:Math.ceil(game.left)+'s';
+  const summary=handPaused?'Show hand to resume':paused&&playing?'Paused':playing?time+health+' · '+game.points+' pts':
+    (game.state==='finished'?game.points+' pts · ':'')+'Best '+high;
+  if($('score').textContent!==summary)$('score').textContent=summary;
+  $('start').hidden=playing;
+  const text=game.state==='finished'?'Replay':'Play';
+  const next=tracker.running&&tracker.kind==='hands'?'Pinch or '+text:text;
+  if($('start').textContent!==next)$('start').textContent=next;
+  $('pause').hidden=!playing;
+}
+function startGame(){
+  if(!game)return;
+  game.start();pause(false);lost=tracker.running&&!usingHand&&tracker.kind==='hands'?performance.now():0;press=false;scoreUI();view.focus({preventScroll:true});
+}
+$('start').onclick=startGame;
+function arcade(elapsed){
+  const b=area(true),p=relative(player,b);
+  p.press=press;
+  if(usingHand&&press&&game.state!=='playing'&&performance.now()>blockUntil){
+    startGame();p.press=false;elapsed=0;
+  }
   if(game.state==='playing'&&!paused){
-    if(game.tick(dt,active?player.x:-1,active?player.y:-1,w,h))note(320+game.points*18);
+    game.tick(elapsed,p,b.w,b.h);
     if(game.state==='finished'){
-      high=max(high,game.points);try{localStorage.setItem('kr-best',high)}catch{}
-      note(720);
+      high=max(high,game.points);
+      try{localStorage.setItem(bestKey(),high)}catch{}
+      blockUntil=performance.now()+700;
     }
     scoreUI();
   }
-  const p=game.target||{x:.5,y:.43},r=game.radius(w,h);
-  ctx.strokeStyle=ctx.fillStyle=tone;ctx.lineWidth=2;
-  circle(p.x*w,p.y*h,r*.72,true);circle(p.x*w,p.y*h,r);
-  for(let i=1;i<=6;i++){ctx.globalAlpha=(7-i)*.09;circle(p.x*w,p.y*h,r+i*(7+2*sin(t*3)))}
+  ctx.save();ctx.translate(b.x,b.y);game.draw(ctx,b.w,b.h,tone,p,t);ctx.restore();
+}
+function handMenu(now){
+  const cursor=$('cursor');
+  cursor.hidden=!(active&&(usingHand||isGame()||keyboard));
+  if(!cursor.hidden){
+    cursor.style.left=(player.x*100)+'%';cursor.style.top=(player.y*100)+'%';
+    cursor.classList.toggle('pressed',player.down);
+  }
+  let next=null;
+  if(usingHand&&now>=blockUntil&&!player.down){
+    const r=view.getBoundingClientRect();
+    const el=document.elementFromPoint(r.left+player.x*(w-1),r.top+player.y*(h-1))?.closest('button');
+    if(el&&(el===browse||picker.contains(el)))next=el;
+  }
+  if(next!==dwell){
+    dwell?.classList.remove('aim');dwell=next;dwellAt=now;dwell?.classList.add('aim');
+    cursor.style.removeProperty('--progress');
+  }
+  if(dwell){
+    const f=min(1,(now-dwellAt)/900);
+    cursor.style.setProperty('--progress',(f*360)+'deg');
+    if(f===1){
+      const el=dwell;dwell=null;el.classList.remove('aim');cursor.style.removeProperty('--progress');el.click();
+    }
+  }
 }
 function show(title,body){
   release();$('heading').textContent=title;$('content').innerHTML=body;
@@ -199,27 +309,19 @@ function show(title,body){
 }
 $('close').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{prev=0});
-$('studio').onclick=()=>{choose(0)};
-$('arcade').onclick=()=>{
-  const games=[['dino','Dino.exe','Jump gaps and dodge trick coins.'],['floor','Glass bridge','Find a safe route across the tiles.'],['survivor','Cursor survivor','Weave between waves of enemies.'],['doodle','Doodle void','Jump through a hand-drawn 3D world.'],['clickme','Click me','Catch a runaway dialogue box.'],['simon','Simon lies','Remember a sequence with a twist.']];
-  show('Arcade','<button id="play">Pulse <small>Hit targets with your fingertip or pointer.</small></button>'+
-    games.map(([id,name,tip])=>'<a href="arcade/index.html#'+id+'">'+name+' ↗<small>'+tip+'</small></a>').join(''));
-  $('play').onclick=()=>{dialog.close();choose(4)};
-};
-$('more').onclick=()=>show('More experiments',
-  '<a href="prism/index.html">PRISM ↗<small>Eight camera modes including clone trails, particle text, night vision and hand tracking.</small></a>'+
-  '<a href="arcade/index.html#mirror">Mirror ↗<small>Try thermal, ASCII, glitch, mosaic, edge or ghost effects on a live camera feed.</small></a>'+
-  '<a href="arcade/index.html">Playlab ↗<small>The full original arcade with hidden surprises.</small></a>');
 $('help').onclick=()=>show('Controls & privacy',
-  '<p>Choose a tool with keys 1–5. Move a pointer or drag on the canvas. With the canvas focused, use the arrow keys to move and hold Space to press. P pauses motion. Esc closes this window.</p>'+
+  '<p>Choose Studio, Arcade or Motion. Select a tab again to see every activity. Use 1–5 to switch tools in a tab. On the canvas, move with the arrows, press with Space and pause with P.</p>'+
+  '<p>With a hand in view, point at Choose activity and hold steady until the ring fills. Point at the next activity the same way. In Arcade, pinch once to begin, then follow the hint below the canvas.</p>'+
   '<p>Camera control is optional. Keep your hand in view and point with your index finger. Pinch your thumb and index finger to press. Select Stop camera to disconnect.</p>'+
-  '<p>The detector downloads from jsDelivr or unpkg, with model weights from Google. Video stays in this browser. The studio saves only your Pulse record locally. PNG exports contain the drawing without the video.</p>'+
+  '<p>The detector downloads from jsDelivr or unpkg, with model weights from Google. Video stays in this browser. Your best scores stay in this browser. Halftone uses camera pixels, so PNG export is disabled there. PNG exports contain the drawing without the video.</p>'+
   '<a href="check.html">Test hand tracking without a camera ↗<small>Run a sample hand through your browser’s detector.</small></a>'+
   '<a href="https://mosami10.github.io/">Built by Sami Jaitapkar ↗</a>');
 window.addEventListener('keydown',e=>{
-  if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(/^[1-5]$/.test(e.key))choose(Number(e.key)-1);
-  if(e.key==='p'&&mode!==1)pause(!paused);
+  if(e.key==='Escape'&&!picker.hidden){togglePicker();return}
+  if(!picker.hidden||e.target.matches('input')||e.repeat||dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
+  const [a,b]=ranges[group(mode)];
+  if(/^[1-5]$/.test(e.key)&&a+Number(e.key)-1<b)choose(a+Number(e.key)-1);
+  if(e.key==='p'&&mode!==1&&(!isGame()||game.state==='playing'))$('pause').click();
   if(e.key==='?')$('help').click();
 });
 let usingHand=false,keyboard=false,lastSample=-1,held=false;
@@ -234,7 +336,9 @@ function cameraStatus(kind){
   feed.hidden=!video.srcObject;
   $('coord').hidden=!feed.hidden;
   if(tracker.running){
+    browse.hidden=false;
     if(mode!==1)pause(false);
+    if(isGame())scoreUI();
     if(kind==='motion')notice('Hand model unavailable. Move your hand to steer. Hold Space to press or draw.');
     else notify('Point to steer. Pinch your thumb and index finger to press.');
   }
@@ -248,10 +352,11 @@ $('hideFeed').onclick=()=>{
   $('hideFeed').textContent=hide?'Show preview':'Hide preview';
 };
 function off(message){
+  if(handPaused){pause(false);scoreUI()}
   tracker.stop();release();usingHand=active=held=false;dirty=true;
   cameraLabel.textContent='Enable camera';status.textContent='Pointer';
-  feed.hidden=marker.hidden=true;$('coord').hidden=false;
-  notice(message);
+  handKey='';second=null;lost=0;dwell=null;browse.hidden=true;feed.hidden=marker.hidden=true;$('coord').hidden=false;
+  notice(message);if(isGame())scoreUI();
 }
 $('camera').onclick=async()=>{
   if(tracker.running||tracker.busy){off();return}
@@ -264,19 +369,30 @@ function track(){
   if(lastSample===tracker.version)return;
   lastSample=tracker.version;
   const r=tracker.results,motion=tracker.kind==='motion';
-  const point=motion?r.motion:Kinetic.handPoint(r.rightHandLandmarks||r.leftHandLandmarks,
+  const key=r[handKey]?handKey:r.rightHandLandmarks?'rightHandLandmarks':'leftHandLandmarks';
+  if(r[key]&&key!==handKey){release();usingHand=false;handKey=key}
+  const other=Kinetic.handPoint(r[key==='leftHandLandmarks'?'rightHandLandmarks':'leftHandLandmarks'],false);
+  second=other?{x:clamp((other.x-.12)/.76),y:clamp((other.y-.12)/.76)}:null;
+  const point=motion?r.motion:Kinetic.handPoint(r[key],
     usingHand&&player.down,video.videoWidth/video.videoHeight||1);
   marker.hidden=!point;
   if(point){
-    if(!usingHand)release();
+    if(!usingHand){release();blockUntil=performance.now()+200}
+    lost=0;
+    if(handPaused){pause(false);scoreUI()}
     keyboard=false;
     marker.style.left=(point.x*100)+'%';marker.style.top=(point.y*100)+'%';
     marker.classList.toggle('pressed',!!point.down||held);
-    const smoothing=usingHand?.58:1;
+    const smoothing=usingHand?min(.8,.32+3*hypot((point.x-.12)/.76-player.x,(point.y-.12)/.76-player.y)):1;
     // Make the full drawing area reachable without moving to the lens edge.
     const x=clamp((point.x-.12)/.76),y=clamp((point.y-.12)/.76);
     move(player.x+(x-player.x)*smoothing,player.y+(y-player.y)*smoothing,!!point.down||held);
-  }else if(usingHand){release();active=false;dirty=true}
+  }else{
+    if(usingHand){release();active=false;dirty=true;lost=motion?0:performance.now()}
+    if(!motion&&lost&&performance.now()-lost>220&&game?.state==='playing'&&!paused&&!active){
+      pause(true);handPaused=true;scoreUI();
+    }
+  }
   usingHand=!!point;
   const label=motion?'Motion only':!point?'Show one hand':point.down?'Pinching':'Hand tracked';
   if(status.textContent!==label)status.textContent=label;
@@ -285,13 +401,15 @@ window.addEventListener('pagehide',()=>off());
 document.addEventListener('visibilitychange',()=>{
   prev=0;if(document.hidden){
     if(tracker.busy||tracker.running)off('Camera stopped when you left the tab. Select Enable camera to restart.');
-    if(game.state==='playing'&&mode===4)pause(true);
+    if(game?.state==='playing'){pause(true);scoreUI()}
   }
 });
 function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden||dialog.open||!w||!h)return;
   if(tracker.running)track();
+  handMenu(now);
+  if(!picker.hidden){prev=0;return}
   if((paused||mode===1)&&!dirty)return;
   const elapsed=paused||!prev?0:(now-prev)/1000,dt=min(.1,elapsed);
   prev=now;dirty=false;t+=dt;
@@ -300,17 +418,17 @@ function frame(now){
   if(mode===1)ink.draw(ctx,w,h);
   if(mode===2)gravity(dt);
   if(mode===3)echo();
-  if(mode===4)pulse(elapsed);
-  ctx.restore();
-  $('cursor').hidden=!(active&&(usingHand||mode===4||keyboard));
-  if(!$('cursor').hidden){
-    $('cursor').style.left=(player.x*100)+'%';
-    $('cursor').style.top=(player.y*100)+'%';
-    $('cursor').classList.toggle('pressed',player.down);
+  if(isGame())arcade(lost&&!active&&tracker.running?0:elapsed);
+  if(mode>=9){
+    const box=area(false);ctx.translate(box.x,box.y);
+    ctx.beginPath();ctx.rect(0,0,box.w,box.h);ctx.clip();
+    effects.draw(mode-9,ctx,box.w,box.h,t,dt,relative(player,box),second?relative(second,box):null,tone,tracker.running?video:null);
   }
+  press=false;
+  ctx.restore();
   const coords='X '+String(Math.round(player.x*w)).padStart(3,'0')+'   Y '+String(Math.round(player.y*h)).padStart(3,'0');
   if($('coord').textContent!==coords)$('coord').textContent=coords;
 }
-resize();clear();soundUI();pause(paused);selectTone(tone);choose(0);view.blur();
+resize();soundUI();selectTone(tone);route();view.blur();
 requestAnimationFrame(frame);
 })();
